@@ -57,18 +57,18 @@ export function Providers({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{ wallet, info, refresh }}>
       <div className="shell">
         <header className="top">
-          <Link href="/" className="brand">
-            <span className="mark" aria-hidden>◐</span> Quorum
+          <Link href="/" className="brand" aria-label="Quorum home">
+            <Logo /> Quorum
           </Link>
           <Suspense fallback={<NavLinks path={null} />}>
             <ActiveNav />
           </Suspense>
-          <div className="wallet" title={wallet.label}>
+          <div className="wallet" title={`${wallet.label}${info ? ` · ${ckb(info.availableCkb)} CKB free · ${ckb(info.heldCkb)} held` : ""}`}>
             {info ? (
               <>
                 <span className="dot ok" />
-                <span className="mono">{shortKey(info.pubkey)}</span>
-                <span className="muted">{ckb(info.availableCkb)} CKB free · {ckb(info.heldCkb)} held</span>
+                <span>{ckb(info.availableCkb)} CKB</span>
+                <span className="muted hide-sm">{shortKey(info.pubkey)}</span>
               </>
             ) : (
               <>
@@ -77,9 +77,12 @@ export function Providers({ children }: { children: ReactNode }) {
               </>
             )}
           </div>
+          <Link href="/proposals" className="pill small">Back a proposal</Link>
         </header>
 
-        {wallet instanceof BrowserWallet && <WalletSetup wallet={wallet} />}
+        {wallet instanceof BrowserWallet && (
+          <Suspense fallback={null}><SetupOffLanding wallet={wallet} /></Suspense>
+        )}
 
         {wallet.kind === "dev" && (
           <div className="banner">
@@ -91,9 +94,32 @@ export function Providers({ children }: { children: ReactNode }) {
 
         <main>{children}</main>
 
-        <footer>
-          Backing a proposal puts a refundable hold on CKB in your Fiber channel. Nothing is spent:
-          Quorum&apos;s holds have no preimage, so they can only ever be refunded.
+        <footer className="foot">
+          <div className="foot-brand">
+            <Logo />
+            <p>Conviction voting on Fiber.</p>
+            <p className="foot-fine">
+              Backing puts a refundable hold on CKB in your own Fiber channel. Holds have no
+              preimage, so they can only ever be refunded. CKB testnet · not audited.
+            </p>
+          </div>
+          <div>
+            <h4>Product</h4>
+            <Link href="/proposals">Proposals</Link>
+            <Link href="/me">My backings</Link>
+            <Link href="/how">How it works</Link>
+          </div>
+          <div>
+            <h4>Built on</h4>
+            <a href="https://github.com/nervosnetwork/fiber">Fiber Network</a>
+            <a href="https://www.nervos.org">Nervos CKB</a>
+            <a href="https://pudge.explorer.nervos.org">Testnet explorer</a>
+          </div>
+          <div>
+            <h4>Project</h4>
+            <a href="https://github.com/Rohitamalraj/Quorum">Source code</a>
+            <a href="https://faucet.nervos.org">Testnet faucet</a>
+          </div>
         </footer>
       </div>
     </Ctx.Provider>
@@ -115,9 +141,24 @@ function ActiveNav() {
 function NavLinks({ path }: { path: string | null }) {
   return (
     <nav>
-      <Link href="/" className={path === "/" ? "on" : ""}>Proposals</Link>
+      <Link href="/proposals" className={path === "/proposals" || path?.startsWith("/p/") ? "on" : ""}>Proposals</Link>
       <Link href="/me" className={path === "/me" ? "on" : ""}>My backings</Link>
       <Link href="/how" className={path === "/how" ? "on" : ""}>How it works</Link>
     </nav>
   );
+}
+
+/** Two overlapping discs: two supporters forming a quorum. */
+function Logo() {
+  return (
+    <svg className="logo" viewBox="0 0 34 20" width="30" height="18" aria-hidden>
+      <circle cx="10" cy="10" r="9" fill="currentColor" />
+      <circle cx="24" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="2.4" />
+    </svg>
+  );
+}
+
+/** The landing page sells; wallet setup appears once the visitor goes into the app. */
+function SetupOffLanding({ wallet }: { wallet: BrowserWallet }) {
+  return usePathname() === "/" ? null : <WalletSetup wallet={wallet} />;
 }

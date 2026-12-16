@@ -11,6 +11,7 @@
   "dependencies": {
     "@ckb-ccc/core": "^1.25.0",
     "@nervosnetwork/fiber-js": "^0.10.1",
+    "motion": "^12.43.0",
     "next": "16.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",

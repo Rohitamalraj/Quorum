@@ -73,7 +73,7 @@ export function ProposalPage({ id, wallet, walletInfo, onPaid }: {
 
   return (
     <section className="detail">
-      <a href="/" className="back">← All proposals</a>
+      <a href="/proposals" className="back">← All proposals</a>
       <div className="detail-head">
         <h1>{p.title}</h1>
         {p.passed_at && <span className="badge passed">Passed {new Date(p.passed_at).toLocaleDateString()}</span>}
