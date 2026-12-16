@@ -47,4 +47,15 @@ export const config = {
   },
 
   pollMs: num("POLL_MS", 2000),
+
+  /** Hub's WebSocket multiaddr, for browser Fiber nodes to dial. */
+  hubWsAddr: process.env.HUB_WS_ADDR ?? "/ip4/127.0.0.1/tcp/8228/ws/p2p/QmaV4nQo4nk7bFxNZ8vWRqm7PXF9LNf8ESCuw6oNuxggAL",
+
+  /** Testnet sponsor: on-chain CKB for a new browser wallet's first channel. */
+  sponsor: {
+    grantCkb: num("SPONSOR_GRANT_CKB", 400),
+    dailyLimit: num("SPONSOR_DAILY_LIMIT", 50),
+    /** Channel size the browser wallet opens with the grant. */
+    channelCkb: num("SPONSOR_CHANNEL_CKB", 300),
+  },
 };

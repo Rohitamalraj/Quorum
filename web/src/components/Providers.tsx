@@ -2,10 +2,38 @@
 // App shell: header, wallet connection and the background auto-renewer.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, Suspense, useContext, useMemo, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { DevWallet, type Wallet, type WalletInfo } from "@/lib/wallet";
+import { BrowserWallet } from "@/lib/browserWallet";
 import { useAutoRenew, usePoll } from "@/lib/hooks";
 import { ckb, shortKey } from "@/lib/format";
+import { WalletSetup } from "@/components/WalletSetup";
+
+/**
+ * One wallet per page. Created once at module level: React StrictMode runs effects twice,
+ * and two Fiber nodes with the same key fight over the hub session.
+ */
+let pageWallet: Wallet | null = null;
+function getPageWallet(): Wallet {
+  if (!pageWallet) {
+    const dev = new URLSearchParams(location.search).get("wallet") === "dev";
+    if (dev) {
+      pageWallet = new DevWallet();
+    } else {
+      const w = new BrowserWallet();
+      void w.start();
+      pageWallet = w;
+    }
+  }
+  return pageWallet;
+}
+
+/** Browser wallet by default; `?wallet=dev` uses the server-side test node instead. */
+function useChosenWallet(): Wallet | null {
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+  useEffect(() => setWallet(getPageWallet()), []);
+  return wallet;
+}
 
 interface WalletCtx {
   wallet: Wallet;
@@ -20,8 +48,9 @@ export const useWallet = (): WalletCtx => {
 };
 
 export function Providers({ children }: { children: ReactNode }) {
-  const wallet: Wallet = useMemo(() => new DevWallet(), []);
-  const { data: info, error, refresh } = usePoll(() => wallet.info(), 4000);
+  const chosen = useChosenWallet();
+  const wallet: Wallet = chosen ?? PENDING;
+  const { data: info, error, refresh } = usePoll(() => wallet.info(), 4000, [wallet]);
   const lastRenewal = useAutoRenew(wallet, info);
 
   return (
@@ -50,6 +79,8 @@ export function Providers({ children }: { children: ReactNode }) {
           </div>
         </header>
 
+        {wallet instanceof BrowserWallet && <WalletSetup wallet={wallet} />}
+
         {wallet.kind === "dev" && (
           <div className="banner">
             Testnet demo. Using a <strong>dev wallet</strong>: a real Fiber node run beside the hub, not
@@ -68,6 +99,14 @@ export function Providers({ children }: { children: ReactNode }) {
     </Ctx.Provider>
   );
 }
+
+/** Placeholder until the client picks a wallet. */
+const PENDING: Wallet = {
+  kind: "browser",
+  label: "Starting…",
+  info: () => Promise.reject(new Error("starting")),
+  payHold: () => Promise.reject(new Error("wallet starting")),
+};
 
 function ActiveNav() {
   return <NavLinks path={usePathname()} />;

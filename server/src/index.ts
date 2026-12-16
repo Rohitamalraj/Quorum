@@ -6,6 +6,7 @@ import { rpc } from "./fiber.ts";
 import { back, withdraw, tick, pendingForVoter, UserError } from "./holds.ts";
 import { proposalView, proposalDetail, publicConfig } from "./views.ts";
 import { seedIfEmpty } from "./seed.ts";
+import { sponsor, sponsorInfo } from "./sponsor.ts";
 
 const app = Fastify({ logger: { level: "warn" } });
 await app.register(cors, { origin: true });
@@ -44,6 +45,23 @@ app.get<{ Params: { pubkey: string } }>("/api/voters/:pubkey/backings", async (r
   q.backingsByVoter(req.params.pubkey).map((b) => ({ ...b, proposal: q.proposal(b.proposal_id)?.title })));
 app.get<{ Params: { pubkey: string } }>("/api/voters/:pubkey/renewals", async (req) => pendingForVoter(req.params.pubkey));
 
+// ---- Browser wallet onboarding ---------------------------------------------------------
+app.get("/api/hub", async () => {
+  const info = await rpc(config.hubRpc, "node_info");
+  return { pubkey: info.pubkey, wsAddr: config.hubWsAddr, channelCkb: config.sponsor.channelCkb,
+           ckbRpc: "https://testnet.ckbapp.dev/" };
+});
+// A browser node that reloads keeps its key but loses its socket; the hub may still hold the
+// dead session and ignore the new dial. Dropping it lets the fresh connection through.
+app.post<{ Body: { pubkey: string } }>("/api/hub/reset-peer", async (req) => {
+  const pubkey = String(req.body?.pubkey ?? "");
+  if (!/^0[23][0-9a-f]{64}$/.test(pubkey)) throw new UserError("bad pubkey");
+  await rpc(config.hubRpc, "disconnect_peer", { pubkey }).catch(() => {});
+  return { ok: true };
+});
+app.get("/api/testnet/sponsor", async () => sponsorInfo());
+app.post<{ Body: { address: string } }>("/api/testnet/sponsor", async (req) => sponsor(String(req.body?.address ?? "")));
+
 // ---- Dev-only voter wallet (MOCKED in the product sense) -------------------------------
 // Proxies a native voter node so the app works before the in-browser WASM node is wired.
 // The payment itself is real Fiber; what's mocked is that the wallet lives on the server.
@@ -58,7 +76,7 @@ app.post<{ Body: { invoice: string; tlcExpiryMs?: number } }>("/api/dev/voter/pa
   return rpc(config.devVoterRpc, "send_payment", {
     invoice, timeout: "0x78",
     final_tlc_expiry_delta: "0x" + expiry.toString(16),
-    tlc_expiry_limit: "0x" + expiry.toString(16),
+    tlc_expiry_limit: "0x" + (expiry + 24n * 3600_000n).toString(16), // headroom for the random expiry reserve
   });
 });
 

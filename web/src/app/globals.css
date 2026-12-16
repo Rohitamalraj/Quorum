@@ -82,3 +82,13 @@ button.small { padding: 4px 10px; font-size: 0.82rem; }
 .supporters .conv { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 
 footer { margin-top: 48px; color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--line); padding-top: 14px; }
+
+.setup { margin-top: 16px; border-color: var(--accent); }
+.setup p { margin: 8px 0; }
+.steps { display: flex; gap: 22px; padding: 0; margin: 0 0 10px; list-style: none; font-size: 0.88rem; color: var(--muted); counter-reset: s; flex-wrap: wrap; }
+.steps li { counter-increment: s; }
+.steps li::before { content: counter(s); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); margin-right: 6px; font-size: 0.75rem; }
+.steps li.now { color: var(--ink); font-weight: 600; }
+.steps li.now::before { border-color: var(--accent); color: var(--accent); }
+.steps li.done::before { content: "✓"; background: var(--accent); color: white; border-color: var(--accent); }
+.setup .mono { word-break: break-all; }

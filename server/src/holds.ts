@@ -33,6 +33,8 @@ async function openHold(b: Backing) {
     payment_hash: paymentHash,
     hash_algorithm: "sha256",
     expiry: hex(config.hold.invoiceExpirySec),
+    // Ask payers for this TLC expiry. Payers may still choose their own; the guard reads the real one.
+    final_expiry_delta: hex(config.hold.tlcExpiryMs),
   });
   q.insertHold({ payment_hash: paymentHash, backing_id: b.id, invoice: res.invoice_address, created_at: now() });
   return { paymentHash, invoice: res.invoice_address as string, tlcExpiryMs: config.hold.tlcExpiryMs };
