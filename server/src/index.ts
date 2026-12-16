@@ -1,0 +1,77 @@
+import Fastify from "fastify";
+import cors from "@fastify/cors";
+import { config } from "./config.ts";
+import { q } from "./db.ts";
+import { rpc } from "./fiber.ts";
+import { back, withdraw, tick, pendingForVoter, UserError } from "./holds.ts";
+import { proposalView, proposalDetail, publicConfig } from "./views.ts";
+import { seedIfEmpty } from "./seed.ts";
+
+const app = Fastify({ logger: { level: "warn" } });
+await app.register(cors, { origin: true });
+
+app.setErrorHandler((err, _req, reply) => {
+  if (err instanceof UserError) return reply.code(400).send({ error: err.message });
+  app.log.error(err);
+  return reply.code(500).send({ error: err.message });
+});
+
+app.get("/api/health", async () => {
+  const hub = await rpc(config.hubRpc, "node_info").catch((e) => ({ error: String(e) }));
+  return { ok: !("error" in hub), hubPubkey: (hub as any).pubkey, hubVersion: (hub as any).version };
+});
+app.get("/api/config", async () => publicConfig());
+
+app.get("/api/proposals", async () => q.proposals().map((p) => proposalView(p)));
+app.get<{ Params: { id: string } }>("/api/proposals/:id", async (req, reply) => {
+  const p = q.proposal(Number(req.params.id));
+  return p ? proposalDetail(p) : reply.code(404).send({ error: "not found" });
+});
+app.post<{ Body: { title: string; summary: string; author: string; askCkb: number; link?: string } }>(
+  "/api/proposals", async (req) => {
+    const { title, summary, author, askCkb, link } = req.body ?? ({} as any);
+    if (!title || !summary || !author || !(askCkb > 0)) throw new UserError("title, summary, author and askCkb are required");
+    return { id: q.insertProposal({ title, summary, author, ask_ckb: askCkb, link: link ?? null, created_at: Date.now() }) };
+  });
+
+app.post<{ Params: { id: string }; Body: { amountCkb: number } }>("/api/proposals/:id/back", async (req) =>
+  back(Number(req.params.id), Number(req.body?.amountCkb)));
+app.post<{ Params: { id: string } }>("/api/backings/:id/withdraw", async (req) => {
+  await withdraw(Number(req.params.id));
+  return { ok: true };
+});
+app.get<{ Params: { pubkey: string } }>("/api/voters/:pubkey/backings", async (req) =>
+  q.backingsByVoter(req.params.pubkey).map((b) => ({ ...b, proposal: q.proposal(b.proposal_id)?.title })));
+app.get<{ Params: { pubkey: string } }>("/api/voters/:pubkey/renewals", async (req) => pendingForVoter(req.params.pubkey));
+
+// ---- Dev-only voter wallet (MOCKED in the product sense) -------------------------------
+// Proxies a native voter node so the app works before the in-browser WASM node is wired.
+// The payment itself is real Fiber; what's mocked is that the wallet lives on the server.
+app.get("/api/dev/voter", async () => {
+  const info = await rpc(config.devVoterRpc, "node_info");
+  const { channels } = await rpc(config.devVoterRpc, "list_channels", {});
+  return { pubkey: info.pubkey, channels };
+});
+app.post<{ Body: { invoice: string; tlcExpiryMs?: number } }>("/api/dev/voter/pay", async (req) => {
+  const { invoice, tlcExpiryMs } = req.body;
+  const expiry = BigInt(tlcExpiryMs ?? config.hold.tlcExpiryMs);
+  return rpc(config.devVoterRpc, "send_payment", {
+    invoice, timeout: "0x78",
+    final_tlc_expiry_delta: "0x" + expiry.toString(16),
+    tlc_expiry_limit: "0x" + expiry.toString(16),
+  });
+});
+
+// ---- Loop ------------------------------------------------------------------------------
+async function loop() {
+  await tick().catch((e) => console.error("tick:", e.message));
+  for (const p of q.proposals()) {
+    if (!p.passed_at && proposalView(p).progress >= 1) q.markPassed(p.id, Date.now());
+  }
+  setTimeout(loop, config.pollMs);
+}
+
+seedIfEmpty();
+await app.listen({ port: config.port, host: "127.0.0.1" });
+console.log(`quorum server on :${config.port}  hub ${config.hubRpc}  conviction x${config.conviction.timeScale}`);
+loop();

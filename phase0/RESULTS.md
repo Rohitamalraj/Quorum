@@ -41,3 +41,18 @@ Still open: question 2 (can the browser WASM node pay hold invoices?).
   source of truth.
 - `send_payment` returns `Created`; the payer sees `Inflight` while held.
   Conviction start time = when the hub sees `Received`.
+
+## Expiry test (`expiry-test.mjs`, `expiry-test.log`)
+
+- **Invoice `expiry` does not release a held TLC.** A held invoice with 60 s
+  expiry stayed `Received` / payment `Inflight` for 150 s. `cancel_invoice`
+  after that still refunded it. Invoice expiry only gates *new* payments.
+- **The payer, not the invoice, sets the TLC expiry.** With
+  `final_expiry_delta` = 72 h on the invoice and no override in `send_payment`,
+  the TLC expiry was **240 h (10 days)**. The voter client must pass
+  `final_tlc_expiry_delta` / `tlc_expiry_limit` explicitly to keep holds short,
+  and the hub must renew or cancel well inside whatever expiry it observes on the
+  TLC. The hub reads the actual expiry from its channel's `pending_tlcs`.
+- **Holds need no preimage.** The test used a random `payment_hash` with no
+  known preimage. The hold works, and nobody, including the hub, *can* ever
+  settle it. Quorum can't take the money, and that's provable, not just promised.

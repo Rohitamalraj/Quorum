@@ -4,3 +4,8 @@ phase0/nodes/
 *.log
 !phase0/phase0-run.log
 .env
+.next/
+next-env.d.ts
+*.db
+*.db-shm
+*.db-wal
