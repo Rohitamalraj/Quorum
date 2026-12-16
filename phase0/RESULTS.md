@@ -1,0 +1,43 @@
+# Phase 0 — GO
+
+Run 16 Dec 2026 on CKB testnet, `fnn` v0.10.1 (Windows), two local nodes:
+hub (RPC 8227) issues hold invoices, voter (RPC 8237) pays them over a direct
+private 1,000 CKB channel. Script: `phase0.mjs`. Raw output: `phase0-run.log`.
+
+## Result
+
+| Cycle | Amount | Held? | `cancel_invoice` on `Received` | Voter payment | Refund |
+|---|---|---|---|---|---|
+| 1 | 10 CKB | yes | `Cancelled` | `Failed (InvoiceCancelled)` in 529 ms | exact, delta 0 |
+| 2 (renew, same channel) | 0.5 CKB | yes | `Cancelled` | `Failed` in 522 ms | exact, delta 0 |
+| 3 (minimum) | 1 shannon | yes | `Cancelled` | `Failed` in 517 ms | exact, delta 0 |
+
+Channel opened and reached `ChannelReady` in about 50 s.
+
+## Open questions from the brief, answered
+
+1. **Does `cancel_invoice` refund a held TLC?** Yes. The RPC docs say only
+   `Open` invoices can be cancelled, but in v0.10.1 cancelling a `Received`
+   (held) invoice works and refunds the payer in about half a second. No fee.
+3. **Does a hold reduce usable capacity?** Yes, while it is held: it moves from
+   `local_balance` accounting into `offered_tlc_balance` (local stays 900,
+   offered 10). It is released on cancel.
+4. **Cancel and re-open on the same channel?** Yes, three cycles back to back.
+5. **Practical minimum?** 1 shannon (1e-8 CKB) works.
+
+Still open: question 2 (can the browser WASM node pay hold invoices?).
+
+## Findings that change the design
+
+- **The voter is the TLC offerer.** The held TLC is outbound on the voter's side,
+  so the force-close-on-expired-offered-TLC risk (brief §8) lands on the voter.
+  The brief's mitigation 3 ("hub offers the hold") isn't possible if the
+  voter's own money is what's held. Auto-renewal **must** run before expiry.
+  The hub cancels and the voter re-pays.
+- **Expiry window:** `final_expiry_delta` minimum is 16 h and maximum is 14 days.
+  Use about 72 h, and renew at 48 h.
+- **Removed TLCs stay in `pending_tlcs`** with status `RemoveAckConfirmed`.
+  Ignore those when reading channel state. Use `offered_tlc_balance` as the
+  source of truth.
+- `send_payment` returns `Created`; the payer sees `Inflight` while held.
+  Conviction start time = when the hub sees `Received`.

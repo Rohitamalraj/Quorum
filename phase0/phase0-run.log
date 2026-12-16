@@ -1,0 +1,39 @@
+hub pubkey 035501757643a760c046d7f8b072d8383f4a69c7175361c48415141c92b2827ccc
+
+channel ready 0x46c45d5800af53d9a6a2421655cc693bb132f94ab17d06d95b563ea0552280b2 (waited 0s)
+  [before] local=900.00000000 offered_tlc=0.00000000 remote=0.00000000 pending_tlcs=1
+
+--- hold #1: 10 CKB ---
+hub new_invoice (hold) ok, status=Open
+voter send_payment -> Created
+hub invoice status: Received  (HELD)
+  [held] local=900.00000000 offered_tlc=10.00000000 remote=0.00000000 pending_tlcs=1
+voter payment status while held: Inflight
+hub cancel_invoice -> Cancelled
+voter payment -> Failed (InvoiceCancelled) after 529ms
+  [after cancel] local=900.00000000 offered_tlc=0.00000000 remote=0.00000000 pending_tlcs=1
+refund exact: true (delta 0.00000000 CKB)
+
+--- hold #2: 0.5 CKB ---
+hub new_invoice (hold) ok, status=Open
+voter send_payment -> Created
+hub invoice status: Received  (HELD)
+  [held] local=900.00000000 offered_tlc=0.50000000 remote=0.00000000 pending_tlcs=1
+voter payment status while held: Inflight
+hub cancel_invoice -> Cancelled
+voter payment -> Failed (InvoiceCancelled) after 522ms
+  [after cancel] local=900.00000000 offered_tlc=0.00000000 remote=0.00000000 pending_tlcs=1
+refund exact: true (delta 0.00000000 CKB)
+
+--- hold #3: 1e-8 CKB ---
+hub new_invoice (hold) ok, status=Open
+voter send_payment -> Created
+hub invoice status: Received  (HELD)
+  [held] local=900.00000000 offered_tlc=0.00000001 remote=0.00000000 pending_tlcs=1
+voter payment status while held: Inflight
+hub cancel_invoice -> Cancelled
+voter payment -> Failed (InvoiceCancelled) after 517ms
+  [after cancel] local=900.00000000 offered_tlc=0.00000000 remote=0.00000000 pending_tlcs=1
+refund exact: true (delta 0.00000000 CKB)
+
+RESULT hold1=true renew(hold2)=true tiny(hold3)=true
