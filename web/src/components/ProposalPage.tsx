@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, type BackingView } from "@/lib/api";
 import { usePoll, useNow } from "@/lib/hooks";
 import { ckb, duration, shortKey } from "@/lib/format";
-import { ConvictionBar } from "@/components/ConvictionBar";
+import { ConvictionLive } from "@/components/ConvictionLive";
 import type { Wallet, WalletInfo } from "@/lib/wallet";
 
 const STATE_LABEL: Record<BackingView["state"], string> = {
@@ -83,16 +83,7 @@ export function ProposalPage({ id, wallet, walletInfo, onPaid }: {
       </p>
       <p className="summary">{p.summary}</p>
 
-      <div className="panel">
-        <ConvictionBar p={p} large />
-        <div className="stats">
-          <span><strong>{ckb(p.stakeCkb)}</strong> CKB held now</span>
-          <span><strong>{p.supporters}</strong> supporters</span>
-          <span title="Support needed, held steadily, for conviction to reach the threshold">
-            needs <strong>{ckb(p.requiredStakeCkb)}</strong> CKB held steadily
-          </span>
-        </div>
-      </div>
+      <ConvictionLive p={p} />
 
       <div className="grid2">
         <div className="panel">

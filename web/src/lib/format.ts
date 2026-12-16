@@ -1,7 +1,8 @@
 export function ckb(n: number): string {
   if (n === 0) return "0";
   if (n < 0.001) return n.toExponential(1);
-  return n.toLocaleString(undefined, { maximumFractionDigits: n < 10 ? 2 : 0 });
+  // Fixed locale: server and browser must render identical text (hydration).
+  return n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 2 : 0 });
 }
 
 export function duration(ms: number): string {

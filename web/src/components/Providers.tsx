@@ -117,6 +117,7 @@ function NavLinks({ path }: { path: string | null }) {
     <nav>
       <Link href="/" className={path === "/" ? "on" : ""}>Proposals</Link>
       <Link href="/me" className={path === "/me" ? "on" : ""}>My backings</Link>
+      <Link href="/how" className={path === "/how" ? "on" : ""}>How it works</Link>
     </nav>
   );
 }
