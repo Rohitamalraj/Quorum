@@ -7,6 +7,7 @@ import { back, withdraw, tick, pendingForVoter, UserError } from "./holds.ts";
 import { proposalView, proposalDetail, publicConfig } from "./views.ts";
 import { seedIfEmpty } from "./seed.ts";
 import { sponsor, sponsorInfo } from "./sponsor.ts";
+import { writeRecord, recordsFor, verify, STATUS } from "./records.ts";
 
 const app = Fastify({ logger: { level: "warn" } });
 await app.register(cors, { origin: true });
@@ -44,6 +45,15 @@ app.post<{ Params: { id: string } }>("/api/backings/:id/withdraw", async (req) =
 app.get<{ Params: { pubkey: string } }>("/api/voters/:pubkey/backings", async (req) =>
   q.backingsByVoter(req.params.pubkey).map((b) => ({ ...b, proposal: q.proposal(b.proposal_id)?.title })));
 app.get<{ Params: { pubkey: string } }>("/api/voters/:pubkey/renewals", async (req) => pendingForVoter(req.params.pubkey));
+
+// ---- L1 records -----------------------------------------------------------------------
+app.get<{ Params: { id: string } }>("/api/proposals/:id/records", async (req) => recordsFor(Number(req.params.id)));
+app.post<{ Params: { id: string } }>("/api/proposals/:id/records", async (req) =>
+  writeRecord(Number(req.params.id), STATUS.snapshot));
+app.get<{ Params: { tx: string } }>("/api/records/:tx/verify", async (req) => {
+  if (!/^0x[0-9a-f]{64}$/.test(req.params.tx)) throw new UserError("bad tx hash");
+  return verify(req.params.tx);
+});
 
 // ---- Browser wallet onboarding ---------------------------------------------------------
 app.get("/api/hub", async () => {
@@ -84,7 +94,13 @@ app.post<{ Body: { invoice: string; tlcExpiryMs?: number } }>("/api/dev/voter/pa
 async function loop() {
   await tick().catch((e) => console.error("tick:", e.message));
   for (const p of q.proposals()) {
-    if (!p.passed_at && proposalView(p).progress >= 1) q.markPassed(p.id, Date.now());
+    if (!p.passed_at && proposalView(p).progress >= 1) {
+      q.markPassed(p.id, Date.now());
+      // Permanent L1 record of the pass. Failure is logged; the pass itself stands.
+      writeRecord(p.id, STATUS.passed)
+        .then((r) => r && console.log(`proposal ${p.id} passed; L1 record ${r.txHash}`))
+        .catch((e) => console.error(`proposal ${p.id} record failed:`, e.message));
+    }
   }
   setTimeout(loop, config.pollMs);
 }

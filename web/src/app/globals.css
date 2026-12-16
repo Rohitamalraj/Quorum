@@ -135,3 +135,11 @@ footer { margin-top: 48px; color: var(--muted); font-size: 0.82rem; border-top: 
 .mech { padding-left: 20px; }
 .mech li { margin-bottom: 8px; }
 @media (max-width: 760px) { .controls { grid-template-columns: 1fr; } }
+
+/* ---- On-chain records ---- */
+.records { margin-top: 18px; }
+.records-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.records-head h3 { margin: 0; }
+.badge.snap { background: var(--accent-soft); color: var(--accent); }
+.records .verify { text-align: right; white-space: nowrap; }
+.ok { color: var(--accent); font-weight: 600; }

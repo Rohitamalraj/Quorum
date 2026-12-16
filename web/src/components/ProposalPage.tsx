@@ -4,6 +4,7 @@ import { api, type BackingView } from "@/lib/api";
 import { usePoll, useNow } from "@/lib/hooks";
 import { ckb, duration, shortKey } from "@/lib/format";
 import { ConvictionLive } from "@/components/ConvictionLive";
+import { Records } from "@/components/Records";
 import type { Wallet, WalletInfo } from "@/lib/wallet";
 
 const STATE_LABEL: Record<BackingView["state"], string> = {
@@ -146,6 +147,7 @@ export function ProposalPage({ id, wallet, walletInfo, onPaid }: {
           )}
         </div>
       </div>
+      <Records proposalId={id} />
       {past.length > 0 && <p className="muted small">States: {past.map((b) => STATE_LABEL[b.state]).join(", ")}</p>}
     </section>
   );
