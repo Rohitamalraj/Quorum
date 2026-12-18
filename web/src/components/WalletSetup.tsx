@@ -4,10 +4,8 @@ import { useEffect, useState } from "react";
 import type { BrowserWallet, SetupStep } from "@/lib/browserWallet";
 import { ckb } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
-import dynamic from "next/dynamic";
-
-// The connector is web components that need the browser: load it on the client only.
-const ConnectWallet = dynamic(() => import("./ConnectWallet"), { ssr: false, loading: () => <button disabled>Connect wallet</button> });
+import { useSyncExternalStore } from "react";
+import { connectBus } from "@/lib/connectBus";
 
 export function WalletSetup({ wallet }: { wallet: BrowserWallet }) {
   const [s, setS] = useState<SetupStep>(wallet.state);
@@ -21,6 +19,7 @@ export function WalletSetup({ wallet }: { wallet: BrowserWallet }) {
     else setOpenedAt(null);
   }, [s.step]);
   const now = useNow(1000);
+  const linked = useSyncExternalStore(connectBus.subscribe, connectBus.get, connectBus.get);
 
   if (s.step === "ready") return null;
 
@@ -55,7 +54,11 @@ export function WalletSetup({ wallet }: { wallet: BrowserWallet }) {
             Your channel to the hub holds <strong>{ckb(s.needCkb - 2)} CKB</strong> (plus a small fee). It is
             yours: closing the channel pays it back. Fund it from a CKB wallet you already use:
           </p>
-          <ConnectWallet wallet={wallet} />
+          {linked.address ? (
+            <p className="small">Connected {linked.name}. Approve the funding transaction when your wallet asks.</p>
+          ) : (
+            <button onClick={() => connectBus.open?.()}>Connect wallet</button>
+          )}
           <p className="muted small">
             MetaMask, UniSat, UTXO Global and other CCC wallets work, on <strong>CKB testnet</strong>.
             Need testnet CKB? Use <a href="https://faucet.nervos.org" target="_blank" rel="noreferrer">the faucet</a>.

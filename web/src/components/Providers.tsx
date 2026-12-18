@@ -8,6 +8,12 @@ import { BrowserWallet } from "@/lib/browserWallet";
 import { useAutoRenew, usePoll } from "@/lib/hooks";
 import { ckb, shortKey } from "@/lib/format";
 import { WalletSetup } from "@/components/WalletSetup";
+import dynamic from "next/dynamic";
+
+// The connector is web components that need the browser: client only.
+const ConnectWallet = dynamic(() => import("@/components/ConnectWallet"), {
+  ssr: false, loading: () => <button className="pill small secondary" disabled>Connect wallet</button>,
+});
 
 /**
  * One wallet per page. Created once at module level: React StrictMode runs effects twice,
@@ -78,6 +84,7 @@ export function Providers({ children }: { children: ReactNode }) {
               </>
             )}
           </div>
+          {chosen && <ConnectWallet wallet={chosen} />}
           </OffLanding></Suspense>
           <Link href="/proposals" className="pill small">Back a proposal</Link>
         </header>
