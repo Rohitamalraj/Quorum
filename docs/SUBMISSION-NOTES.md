@@ -19,7 +19,7 @@
 13. **Fiber use:**
     - hold invoices (`new_invoice` with `payment_hash` and no preimage), held as a TLC;
     - `cancel_invoice` refunds;
-    - 72 h TLC with 48 h renew and a 12 h guard, because an expired offered TLC force-closes the channel;
+    - 11-day TLC (Fiber caps at 14), renewed on each visit, with a guard that refunds 36 h before expiry, because an expired offered TLC force-closes the channel;
     - fiber-js WASM in the browser;
     - one direct channel to the hub, so no routing fees.
 14. **Tech:**
@@ -38,7 +38,7 @@
 
 1. **Pitch:** the brief has a draft in §7. Shorten it to 2–3 sentences of your own.
 2. **Video:** **YOU** record it with [DEMO-SCRIPT.md](DEMO-SCRIPT.md). Upload it unlisted to YouTube and submit the link (no attachments allowed).
-3. **Hosted demo:** **YOU / to decide** (see the hosting note in chat). Instructions: open the URL, create a wallet, wait for the channel, back, then withdraw.
+3. **Hosted demo:** https://quorumfiber.duckdns.org (CKB testnet). Instructions for judges are in the README's "Try it" section: desktop Chrome, one tab, get testnet CKB from the in-app sponsor, wait 3–6 minutes for the channel to confirm, back a proposal, then withdraw. Source: https://github.com/Rohitamalraj/Quorum
 4. **Works / next:** the README table plus Q14. Add what changed since Quest 2.
 
 **Also:** claim the $20 AI allowance. **Check the CKB price on the day** if you quote any CKB amounts in money terms, and say what date the price is from.

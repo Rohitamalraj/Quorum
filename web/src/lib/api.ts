@@ -36,6 +36,7 @@ export interface BackingView {
   heldMs: number;
   conviction: number;
   renewsAt: number | null;
+  activeUntil: number | null;
   renewalPending: boolean;
   holds: HoldView[];
 }

@@ -3,12 +3,20 @@
 import { useEffect, useState } from "react";
 import type { BrowserWallet, SetupStep } from "@/lib/browserWallet";
 import { ckb } from "@/lib/format";
+import { useNow } from "@/lib/hooks";
 
 export function WalletSetup({ wallet }: { wallet: BrowserWallet }) {
   const [s, setS] = useState<SetupStep>(wallet.state);
   const [asking, setAsking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => wallet.onState(setS), [wallet]);
+  // When the channel step began, to show how long the on-chain confirmation has taken.
+  const [openedAt, setOpenedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (s.step === "opening_channel") setOpenedAt((t) => t ?? Date.now());
+    else setOpenedAt(null);
+  }, [s.step]);
+  const now = useNow(1000);
 
   if (s.step === "ready") return null;
 
@@ -60,7 +68,16 @@ export function WalletSetup({ wallet }: { wallet: BrowserWallet }) {
         </p>
       )}
 
-      {s.step === "opening_channel" && <p className="muted">{s.detail}</p>}
+      {s.step === "opening_channel" && (
+        <>
+          <p className="muted">{s.detail}</p>
+          <p className="small">
+            Opening a channel puts a funding transaction on CKB and waits for it to be confirmed.
+            This usually takes <strong>3–6 minutes</strong>. Keep this tab open; you can browse proposals meanwhile.
+            {openedAt && <span className="muted"> · {elapsed(now - openedAt)} so far</span>}
+          </p>
+        </>
+      )}
       {s.step === "error" && (
         <>
           <p className="error">Wallet error: {s.message}</p>
@@ -70,4 +87,9 @@ export function WalletSetup({ wallet }: { wallet: BrowserWallet }) {
       {err && <p className="error">{err}</p>}
     </div>
   );
+}
+
+function elapsed(ms: number): string {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }

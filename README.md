@@ -6,6 +6,21 @@ Quorum is a governance app for the CKB Community Fund DAO. To support a proposal
 
 Built for the *Show Me the Use Case: Fiber Network* hackathon (Dec 2026). Runs on **CKB testnet**.
 
+**Live demo: https://quorumfiber.duckdns.org**
+
+## Try it (about 7 minutes)
+
+Use a recent desktop Chrome, Edge or Brave. A Fiber node runs in the page, so it needs a browser
+with SharedArrayBuffer and Web Locks.
+
+1. Open the site and click **Back a proposal**. A Fiber node starts in your browser and creates a testnet wallet; nothing to install.
+2. Click **Get testnet CKB from Quorum**. A testnet sponsor sends your wallet 400 CKB (about a minute).
+3. Your node opens a channel to the Quorum hub. The funding transaction needs confirmations, so this takes **3–6 minutes**; the card shows a timer.
+4. Pick a proposal, enter an amount and click **Back it**. The conviction bar starts climbing and you appear in the supporter list.
+5. Click **Withdraw**. The hold is cancelled and the CKB is back in your channel, typically in under 100 ms.
+
+Keep Quorum in one tab only: the wallet lives in that tab.
+
 ---
 
 ## Why
@@ -24,7 +39,7 @@ Fiber removes that cost:
 supporter (Fiber WASM node in the browser)          Quorum hub (fnn + server)
    │  Back 10 CKB ──── pays hold invoice ─────────────►  invoice HELD (no preimage exists)
    │                                                     conviction accrues: dC/dt = S − kC
-   │  every 48 h ◄──── new hold, then old one cancelled  (handoff, no gap in support)
+   │  on each visit ◄─ new hold, then old one cancelled  (handoff, no gap in support)
    │  Withdraw ◄────── cancel_invoice ─────────────────  full refund, instant
    │                                                     conviction ≥ threshold → PASSED
    ▼                                                        └─► 135 CKB record cell on L1
@@ -32,9 +47,9 @@ supporter (Fiber WASM node in the browser)          Quorum hub (fnn + server)
 
 - **Hold invoices.** The hub creates invoices with a `payment_hash` and no preimage. By construction, they can never be settled.
 - **Expiry safety.** If the voter's own outgoing payment (an *offered TLC*) expires, Fiber force-closes the voter's channel. Quorum guards against this in three ways:
-  1. holds are offered with a 72 h expiry;
-  2. they auto-renew at 48 h;
-  3. a guard cancels any hold within 12 h of expiry.
+  1. holds are offered with an 11-day expiry (Fiber's cap is 14 days);
+  2. whenever the backer has Quorum open, a hold older than a day is renewed, so support stays live for about 9 days after their last visit;
+  3. a guard cancels (refunds) any hold within 36 h of expiry.
 - **Conviction.** Continuous conviction voting (1Hive / Commons Stack style). It has a 3-day half-life, and the threshold scales with the size of the ask (`ρ·E / (β − ask/fund)² / k`). A patient small backer can outweigh a large new one.
 - **L1 record.** This is a 74-byte cell: `QRM1`, status, a blake2b hash of the canonical proposal JSON, conviction, threshold, stake and supporter count. `GET /api/records/:tx/verify` reads it back from chain and checks the hash.
 
@@ -44,7 +59,7 @@ supporter (Fiber WASM node in the browser)          Quorum hub (fnn + server)
 |---|---|
 | Fiber node in the browser (`@nervosnetwork/fiber-js`), keys in localStorage | The **sponsor** gives each new wallet 400 testnet CKB to fund its 300 CKB channel (testnet only; in production, users bring their own CKB) |
 | Hold, live conviction, withdraw with instant refund | Proposals are created in Quorum, not imported from Metaforo or the DAO |
-| 48 h auto-renew handoff and the expiry guard | Passing is a *signal*; no treasury funds move |
+| Renewal handoff on each visit and the expiry guard | Passing is a *signal*; no treasury funds move |
 | Automatic L1 record on pass, snapshot records, on-chain verify | Single hub; anyone can create a channel (the channel reserve is the only Sybil cost) |
 | Accelerated test: `CONVICTION_TIME_SCALE` | Hub key and sponsor key are on the server |
 
@@ -64,7 +79,7 @@ cd web && npm install && npm run dev
 
 Open http://localhost:3000:
 
-1. Create a wallet. The sponsor funds it and a channel opens to the hub (about 1–2 min).
+1. Create a wallet. The sponsor funds it and a channel opens to the hub (3–6 min).
 2. Open a proposal and **Back** it.
 3. Watch the bar climb.
 4. **Withdraw** and see the refund.
@@ -73,10 +88,18 @@ Add `?wallet=dev` to use a server-side dev voter node instead of the browser wal
 
 Tests: `cd server && npm test`. Full live loop: `node server/test/e2e.mjs`.
 
+## Deploy
+
+The live demo runs on one small Azure VM (Ubuntu 24.04) with Caddy for HTTPS. Browser wallets reach
+the hub over `wss://` through Caddy. See [deploy/README.md](deploy/README.md):
+`setup.sh` prepares a server once, and `deploy.sh` builds and ships each release.
+`GET /api/health` reports the hub's and the sponsor's on-chain balances and flags them when low.
+
 ## Repository
 
 | Path | What |
 |---|---|
+| `deploy/` | Server setup, deploy script, Caddy and service files |
 | `phase0/` | Go/no-go scripts and [RESULTS.md](phase0/RESULTS.md): every Fiber behaviour we verified |
 | `server/src/holds.ts` | Hold lifecycle: back, renew, withdraw, expiry guard |
 | `server/src/conviction.ts` | Conviction and threshold maths |

@@ -99,7 +99,9 @@ export function ProposalPage({ id, wallet, walletInfo, onPaid }: {
                 <p className="muted small">
                   {b.renewalPending
                     ? "Renewing your hold now…"
-                    : b.renewsAt && `Auto-renews in ${duration(b.renewsAt - now)}. Keep Quorum open or come back before then.`}
+                    : b.activeUntil
+                      ? `Your support stays live until ${new Date(b.activeUntil).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} (${duration(b.activeUntil - now)}), even with Quorum closed. Opening Quorum again renews it.`
+                      : null}
                 </p>
                 <button className="secondary" disabled={!!busy} onClick={() => doWithdraw(b)}>
                   Withdraw: get it back now

@@ -7,7 +7,7 @@ import { rpc } from "./fiber.ts";
 import { back, withdraw, tick, pendingForVoter, UserError } from "./holds.ts";
 import { proposalView, proposalDetail, publicConfig } from "./views.ts";
 import { seedIfEmpty } from "./seed.ts";
-import { sponsor, sponsorInfo } from "./sponsor.ts";
+import { fundsStatus, sponsor, sponsorInfo } from "./sponsor.ts";
 import { writeRecord, recordsFor, verify, STATUS } from "./records.ts";
 
 const app = Fastify({ logger: { level: "warn" } });
@@ -21,7 +21,8 @@ app.setErrorHandler((err, _req, reply) => {
 
 app.get("/api/health", async () => {
   const hub = await rpc(config.hubRpc, "node_info").catch((e) => ({ error: String(e) }));
-  return { ok: !("error" in hub), hubPubkey: (hub as any).pubkey, hubVersion: (hub as any).version };
+  const funds = "error" in hub ? null : await fundsStatus((hub as any).default_funding_lock_script);
+  return { ok: !("error" in hub), hubPubkey: (hub as any).pubkey, hubVersion: (hub as any).version, funds };
 });
 app.get("/api/config", async () => publicConfig());
 
@@ -71,7 +72,7 @@ app.get("/api/hub", async () => {
   const wsAddr = config.hubPublicHost
     ? `/dns4/${config.hubPublicHost}/tcp/443/wss/p2p/${peerIdOf(info.pubkey)}`
     : config.hubWsAddr;
-  return { pubkey: info.pubkey, wsAddr, channelCkb: config.sponsor.channelCkb,
+  return { pubkey: info.pubkey, wsAddr, tlcExpiryMs: config.hold.tlcExpiryMs, channelCkb: config.sponsor.channelCkb,
            ckbRpc: "https://testnet.ckbapp.dev/" };
 });
 // A browser node that reloads keeps its key but loses its socket; the hub may still hold the
@@ -118,7 +119,18 @@ async function loop() {
   setTimeout(loop, config.pollMs);
 }
 
+/** Hourly: log a warning if the hub or sponsor is running low on chain. */
+async function watchFunds() {
+  const hub = await rpc(config.hubRpc, "node_info").catch(() => null);
+  if (hub) {
+    const { low } = await fundsStatus(hub.default_funding_lock_script).catch(() => ({ low: [] as string[] }));
+    for (const w of low) console.warn(`LOW FUNDS: ${w}`);
+  }
+  setTimeout(watchFunds, 3600_000);
+}
+
 seedIfEmpty();
 await app.listen({ port: config.port, host: "127.0.0.1" });
 console.log(`quorum server on :${config.port}  hub ${config.hubRpc}  conviction x${config.conviction.timeScale}`);
 loop();
+void watchFunds();

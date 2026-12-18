@@ -40,6 +40,8 @@ export function proposalDetail(p: Proposal, at = Date.now()) {
       heldMs: firstHeld ? (b.ended_at ?? at) - firstHeld : 0,
       conviction: convictionAt(ivs, at).conviction,
       renewsAt: current ? current.held_at! + config.hold.renewAfterMs : null,
+      // Without a renewal, the expiry guard ends this backing (refunding it) at this time.
+      activeUntil: current?.tlc_expiry ? current.tlc_expiry - config.hold.cancelMarginMs : null,
       renewalPending: holds.some((h) => h.state === "open") && b.state === "held",
       holds: holds.map((h) => ({ paymentHash: h.payment_hash, state: h.state, heldAt: h.held_at,
                                  endedAt: h.ended_at, endReason: h.end_reason, tlcExpiry: h.tlc_expiry })),

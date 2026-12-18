@@ -156,7 +156,7 @@ function Mechanics() {
       <ol className="mech">
         <li><strong>Back:</strong> your node pays a Fiber <em>hold invoice</em>. The CKB is locked in your own channel, not sent.</li>
         <li><strong>Hold:</strong> Quorum creates the invoice from a random hash and never generates its preimage. Nobody, including Quorum, can claim the payment.</li>
-        <li><strong>Renew:</strong> every 48 h your node quietly places a fresh hold and the old one is released, so no hold gets near its expiry.</li>
+        <li><strong>Renew:</strong> each hold lasts 11 days. Whenever you have Quorum open (at most once a day), your node quietly places a fresh hold and the old one is released, so your support stays live for about 9 days after your last visit, and no hold gets near its expiry.</li>
         <li><strong>Withdraw:</strong> the hold is cancelled and the CKB is spendable again in well under a second, with no fee.</li>
       </ol>
       <p className="muted small">

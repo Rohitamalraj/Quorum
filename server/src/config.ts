@@ -15,15 +15,23 @@ export const config = {
   currency: process.env.FIBER_CURRENCY ?? "Fibt",
 
   hold: {
-    /** TLC expiry the voter client is asked to set when paying (ms). */
-    tlcExpiryMs: num("HOLD_TLC_EXPIRY_MS", 72 * HOUR),
-    /** Open a renewal hold this long after a hold was received. */
-    renewAfterMs: num("HOLD_RENEW_AFTER_MS", 48 * HOUR),
+    /**
+     * TLC expiry the voter client is asked to set when paying (ms). Only the voter's own node can
+     * pay a renewal, so this is how long support survives while the backer is away. Fiber caps a
+     * payment's expiry at 14 days and the payer allows 24 h on top for its random reserve, so
+     * 11 days is the longest comfortable hold. Verified on testnet: a real TLC of 11.3 days.
+     */
+    tlcExpiryMs: num("HOLD_TLC_EXPIRY_MS", 11 * 24 * HOUR),
+    /**
+     * Offer a renewal hold this long after a hold was received. Renewing needs the backer's tab
+     * open, so renew early and often: each visit pushes the deadline out to a full hold again.
+     */
+    renewAfterMs: num("HOLD_RENEW_AFTER_MS", 24 * HOUR),
     /**
      * Cancel a hold, renewed or not, once its TLC is within this margin of expiry.
      * The voter's node force-closes before an offered TLC expires, so this must be generous.
      */
-    cancelMarginMs: num("HOLD_CANCEL_MARGIN_MS", 12 * HOUR),
+    cancelMarginMs: num("HOLD_CANCEL_MARGIN_MS", 36 * HOUR),
     /** Invoice expiry for an unpaid hold (seconds). Does not affect held TLCs. */
     invoiceExpirySec: num("HOLD_INVOICE_EXPIRY_SEC", 6 * 3600),
   },
@@ -52,6 +60,12 @@ export const config = {
    *  HUB_PUBLIC_HOST and the server builds a wss address (port 443, TLS at the proxy). */
   hubWsAddr: process.env.HUB_WS_ADDR ?? "/ip4/127.0.0.1/tcp/8228/ws/p2p/QmaV4nQo4nk7bFxNZ8vWRqm7PXF9LNf8ESCuw6oNuxggAL",
   hubPublicHost: process.env.HUB_PUBLIC_HOST ?? "",
+
+  /** Warn (in /api/health and the log) when on-chain funds fall below these. */
+  funds: {
+    hubLowCkb: num("HUB_LOW_CKB", 1_000),
+    sponsorLowCkb: num("SPONSOR_LOW_CKB", 2_000),
+  },
 
   /** Testnet sponsor: on-chain CKB for a new browser wallet's first channel. */
   sponsor: {

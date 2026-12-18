@@ -21,7 +21,7 @@ const FEATURES = [
   { title: "Hold, don't lock", body: "Your CKB stays in your own Fiber channel: not spent, not sent, not frozen for 30 days.", stat: "0 days", caption: "of lock-up. Nervos DAO voting needs 180 epochs, about 30 days." },
   { title: "Conviction over time", body: "Support builds smoothly while you hold and fades when it leaves, with a 3-day half-life.", stat: "3 days", caption: "half-life. A patient small backer can outweigh a big new one." },
   { title: "Instant refunds", body: "Quorum's holds have no preimage, so they can only ever be refunded, never collected.", stat: "33 ms", caption: "refund, measured in the browser on CKB testnet." },
-  { title: "Auto-renewing holds", body: "Holds roll over every 48 hours with no gap, well clear of Fiber's TLC expiry.", stat: "48 h", caption: "renewal, with a guard that cancels 12 h before any expiry." },
+  { title: "Support that outlasts your visit", body: "Each hold lasts 11 days and renews whenever you open Quorum, so your support stays live for days after you close the tab.", stat: "9 days", caption: "of live support after your last visit. A guard refunds a hold 36 h before it could expire." },
   { title: "Thresholds that scale", body: "Bigger asks need more conviction, so small proposals aren't gated like large ones.", stat: "ρ·E/(β−a)²", caption: "the conviction-voting threshold used by 1Hive and Commons Stack." },
   { title: "On-chain records", body: "Passing writes a 74-byte record cell to CKB L1 with the proposal's hash and final score.", stat: "74 B", caption: "on L1, verified against the proposal text by hash." },
 ];
@@ -134,7 +134,7 @@ export default function Landing() {
           <Link className="pill ghost" href="/how">Read how it works</Link>
         </Reveal>
 
-        <Row title="Back in one click" body="Pick an amount and back it. Your browser pays a hold invoice over Fiber: the CKB is locked in your channel, but nobody can collect it." chip="Fiber hold invoice · 72 h TLC">
+        <Row title="Back in one click" body="Pick an amount and back it. Your browser pays a hold invoice over Fiber: the CKB is locked in your channel, but nobody can collect it." chip="Fiber hold invoice · 11-day TLC">
           <div className="win">
             <span className="win-head"><i className="pip" style={{ background: "#6fd3a6" }} />Back this proposal</span>
             <span className="win-amount">10.00 <small>CKB</small></span>
@@ -171,7 +171,7 @@ export default function Landing() {
             </Reveal>
           ))}
         </div>
-        <Reveal><p className="fine">Runs on CKB testnet today. Not audited. Holds renew at 48 h and cancel 12 h before expiry, so your channel is never force-closed.</p></Reveal>
+        <Reveal><p className="fine">Runs on CKB testnet today. Not audited. Holds last 11 days, renew on every visit, and are refunded 36 h before they could expire, so your channel is never force-closed.</p></Reveal>
       </section>
 
       <section className="block">

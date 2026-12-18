@@ -63,6 +63,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <Suspense fallback={<NavLinks path={null} />}>
             <ActiveNav />
           </Suspense>
+          <Suspense fallback={null}><OffLanding>
           <div className="wallet" title={`${wallet.label}${info ? ` · ${ckb(info.availableCkb)} CKB free · ${ckb(info.heldCkb)} held` : ""}`}>
             {info ? (
               <>
@@ -77,6 +78,7 @@ export function Providers({ children }: { children: ReactNode }) {
               </>
             )}
           </div>
+          </OffLanding></Suspense>
           <Link href="/proposals" className="pill small">Back a proposal</Link>
         </header>
 
@@ -158,7 +160,10 @@ function Logo() {
   );
 }
 
-/** The landing page sells; wallet setup appears once the visitor goes into the app. */
+/** The landing page sells; wallet details appear once the visitor goes into the app. */
+function OffLanding({ children }: { children: ReactNode }) {
+  return usePathname() === "/" ? null : children;
+}
 function SetupOffLanding({ wallet }: { wallet: BrowserWallet }) {
-  return usePathname() === "/" ? null : <WalletSetup wallet={wallet} />;
+  return <OffLanding><WalletSetup wallet={wallet} /></OffLanding>;
 }

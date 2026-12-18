@@ -43,3 +43,25 @@ export async function sponsor(address: string) {
   db.prepare("INSERT INTO sponsorships VALUES (?,?,?,?)").run(address, txHash, config.sponsor.grantCkb, Date.now());
   return { txHash, already: false };
 }
+
+// ---- Funds monitoring -------------------------------------------------------------------
+// The hub puts up its side of every channel from its on-chain balance, and the sponsor pays
+// each new wallet's grant. Either running dry quietly breaks onboarding, so watch both.
+
+interface FiberScript { code_hash: string; hash_type: string; args: string }
+let fundsCache: { at: number; value: FundsStatus } | null = null;
+export interface FundsStatus { hubCkb: number | null; sponsorCkb: number | null; low: string[] }
+
+export async function fundsStatus(hubLock: FiberScript | undefined): Promise<FundsStatus> {
+  if (fundsCache && Date.now() - fundsCache.at < 60_000) return fundsCache.value;
+  const hubCkb = hubLock
+    ? Number(await client.getBalance([ccc.Script.from({ codeHash: hubLock.code_hash, hashType: hubLock.hash_type as ccc.HashType, args: hubLock.args })]).catch(() => -1n)) / 1e8
+    : null;
+  const sponsorCkb = signer ? Number(await signer.getBalance().catch(() => -1n)) / 1e8 : null;
+  const low: string[] = [];
+  if (hubCkb !== null && hubCkb >= 0 && hubCkb < config.funds.hubLowCkb) low.push(`hub has ${Math.round(hubCkb)} CKB on chain (below ${config.funds.hubLowCkb})`);
+  if (sponsorCkb !== null && sponsorCkb >= 0 && sponsorCkb < config.funds.sponsorLowCkb) low.push(`sponsor has ${Math.round(sponsorCkb)} CKB (below ${config.funds.sponsorLowCkb})`);
+  const value = { hubCkb, sponsorCkb, low };
+  fundsCache = { at: Date.now(), value };
+  return value;
+}

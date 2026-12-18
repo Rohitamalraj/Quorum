@@ -10,7 +10,6 @@ const hexOf = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2,
 const bytesOf = (h: string) => Uint8Array.from(h.match(/../g)!.map((x) => parseInt(x, 16)));
 const toCkb = (h: string) => Number(BigInt(h)) / 1e8;
 const hex = (n: bigint | number): `0x${string}` => `0x${BigInt(n).toString(16)}`;
-const PROBE_EXPIRY_MS = 72 * 3600_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export type SetupStep =
@@ -21,7 +20,7 @@ export type SetupStep =
   | { step: "ready" }
   | { step: "error"; message: string };
 
-interface Hub { pubkey: string; wsAddr: string; channelCkb: number; ckbRpc: string }
+interface Hub { pubkey: string; wsAddr: string; tlcExpiryMs: number; channelCkb: number; ckbRpc: string }
 interface RawChannel {
   pubkey: string;
   state: { state_name: string };
@@ -190,7 +189,7 @@ export class BrowserWallet implements Wallet {
   private async routable(): Promise<boolean> {
     try {
       await this.fiber!.sendPayment({ target_pubkey: this.hub!.pubkey, amount: hex(1), keysend: true, dry_run: true,
-        final_tlc_expiry_delta: hex(PROBE_EXPIRY_MS), tlc_expiry_limit: hex(PROBE_EXPIRY_MS + 24 * 3600_000) } as never);
+        final_tlc_expiry_delta: hex(this.hub!.tlcExpiryMs), tlc_expiry_limit: hex(this.hub!.tlcExpiryMs + 24 * 3600_000) } as never);
       return true;
     } catch {
       return false;
