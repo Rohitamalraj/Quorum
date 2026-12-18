@@ -9,10 +9,12 @@ import { useAutoRenew, usePoll } from "@/lib/hooks";
 import { ckb, shortKey } from "@/lib/format";
 import { WalletSetup } from "@/components/WalletSetup";
 import dynamic from "next/dynamic";
+import { useSyncExternalStore } from "react";
+import { connectBus } from "@/lib/connectBus";
 
 // The connector is web components that need the browser: client only.
 const ConnectWallet = dynamic(() => import("@/components/ConnectWallet"), {
-  ssr: false, loading: () => <button className="pill small secondary" disabled>Connect wallet</button>,
+  ssr: false, loading: () => null,
 });
 
 /**
@@ -84,7 +86,7 @@ export function Providers({ children }: { children: ReactNode }) {
               </>
             )}
           </div>
-          {chosen && <ConnectWallet wallet={chosen} />}
+          <WalletButton />
           </OffLanding></Suspense>
           <Link href="/proposals" className="pill small">Back a proposal</Link>
         </header>
@@ -100,6 +102,9 @@ export function Providers({ children }: { children: ReactNode }) {
             {lastRenewal && <> · last auto-renewal {new Date(lastRenewal).toLocaleTimeString()}</>}
           </div>
         )}
+
+        {/* Outside the header: its blur would trap the connector's full-screen dialog. */}
+        {chosen && <ConnectWallet wallet={chosen} />}
 
         <main>{children}</main>
 
@@ -173,4 +178,17 @@ function OffLanding({ children }: { children: ReactNode }) {
 }
 function SetupOffLanding({ wallet }: { wallet: BrowserWallet }) {
   return <OffLanding><WalletSetup wallet={wallet} /></OffLanding>;
+}
+
+/** Header button; the CCC connector itself lives in ConnectWallet. */
+function WalletButton() {
+  const s = useSyncExternalStore(connectBus.subscribe, connectBus.get, connectBus.get);
+  const open = () => connectBus.open?.();
+  if (!s.address) return <button className="pill small secondary" onClick={open}>Connect wallet</button>;
+  return (
+    <button className="pill small secondary" onClick={open} title={`${s.name}: ${s.address}`}>
+      {s.address.slice(0, 7)}…{s.address.slice(-4)}
+      {s.balanceCkb != null && <span className="muted hide-sm"> · {ckb(s.balanceCkb)} CKB</span>}
+    </button>
+  );
 }
