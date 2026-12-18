@@ -1,0 +1,15 @@
+# Quorum: one hostname, automatic HTTPS from Let's Encrypt.
+# Browser Fiber nodes dial wss://{DOMAIN}/ (port 443); WebSocket upgrades on "/" go to the hub.
+# Everything else is the web app, which proxies /api to the Quorum server itself.
+{DOMAIN} {
+	encode zstd gzip
+
+	@fiber {
+		path /
+		header Connection *Upgrade*
+		header Upgrade websocket
+	}
+	reverse_proxy @fiber 127.0.0.1:8228
+
+	reverse_proxy 127.0.0.1:3000
+}

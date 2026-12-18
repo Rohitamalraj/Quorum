@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { config } from "./config.ts";
@@ -56,9 +57,21 @@ app.get<{ Params: { tx: string } }>("/api/records/:tx/verify", async (req) => {
 });
 
 // ---- Browser wallet onboarding ---------------------------------------------------------
+
+/** Fiber peer id: base58 of the sha2-256 multihash of the compressed secp256k1 pubkey. */
+function peerIdOf(pubkeyHex: string): string {
+  const mh = Buffer.concat([Buffer.from([0x12, 0x20]), createHash("sha256").update(Buffer.from(pubkeyHex, "hex")).digest()]);
+  const A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  let n = BigInt("0x" + mh.toString("hex")), out = "";
+  while (n > 0n) { out = A[Number(n % 58n)] + out; n /= 58n; }
+  return out;
+}
 app.get("/api/hub", async () => {
   const info = await rpc(config.hubRpc, "node_info");
-  return { pubkey: info.pubkey, wsAddr: config.hubWsAddr, channelCkb: config.sponsor.channelCkb,
+  const wsAddr = config.hubPublicHost
+    ? `/dns4/${config.hubPublicHost}/tcp/443/wss/p2p/${peerIdOf(info.pubkey)}`
+    : config.hubWsAddr;
+  return { pubkey: info.pubkey, wsAddr, channelCkb: config.sponsor.channelCkb,
            ckbRpc: "https://testnet.ckbapp.dev/" };
 });
 // A browser node that reloads keeps its key but loses its socket; the hub may still hold the

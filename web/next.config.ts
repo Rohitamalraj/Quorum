@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const API = process.env.QUORUM_API ?? "http://127.0.0.1:8787";
 
 const nextConfig: NextConfig = {
+  // A self-contained server bundle for deployment (deploy/deploy.sh).
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   // The in-browser Fiber node uses SharedArrayBuffer, which needs cross-origin isolation.

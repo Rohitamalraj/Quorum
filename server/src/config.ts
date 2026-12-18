@@ -48,8 +48,10 @@ export const config = {
 
   pollMs: num("POLL_MS", 2000),
 
-  /** Hub's WebSocket multiaddr, for browser Fiber nodes to dial. */
+  /** Hub's WebSocket multiaddr, for browser Fiber nodes to dial. Set it directly, or set
+   *  HUB_PUBLIC_HOST and the server builds a wss address (port 443, TLS at the proxy). */
   hubWsAddr: process.env.HUB_WS_ADDR ?? "/ip4/127.0.0.1/tcp/8228/ws/p2p/QmaV4nQo4nk7bFxNZ8vWRqm7PXF9LNf8ESCuw6oNuxggAL",
+  hubPublicHost: process.env.HUB_PUBLIC_HOST ?? "",
 
   /** Testnet sponsor: on-chain CKB for a new browser wallet's first channel. */
   sponsor: {

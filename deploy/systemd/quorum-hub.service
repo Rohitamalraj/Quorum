@@ -1,0 +1,16 @@
+[Unit]
+Description=Quorum Fiber hub (fnn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=quorum
+WorkingDirectory=/opt/quorum/hub
+EnvironmentFile=/etc/quorum/hub.env
+Environment=RUST_LOG=info
+ExecStart=/opt/quorum/bin/fnn -c config.yml -d .
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

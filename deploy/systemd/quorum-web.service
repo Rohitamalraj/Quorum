@@ -1,0 +1,16 @@
+[Unit]
+Description=Quorum web app (Next.js standalone)
+After=quorum-server.service
+
+[Service]
+User=quorum
+WorkingDirectory=/opt/quorum/web
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
