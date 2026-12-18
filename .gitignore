@@ -9,3 +9,16 @@ next-env.d.ts
 *.db
 *.db-shm
 *.db-wal
+
+# Video files and render output (not for git)
+*.mp4
+*.mov
+*.webm
+*.wav
+*.mp3
+video/**/renders/
+video/**/.hyperframes/
+video/**/node_modules/
+
+# Private planning notes (kept locally)
+QUORUM-PROJECT-BRIEF.md
