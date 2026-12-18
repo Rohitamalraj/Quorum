@@ -1,0 +1,4 @@
+# Deploy scripts and configs run on Linux: keep LF endings on every checkout.
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/systemd/*.service text eol=lf

@@ -37,6 +37,8 @@ export class BrowserWallet implements Wallet {
   private pubkey = "";
   private address = "";
   private listeners = new Set<(s: SetupStep) => void>();
+  /** Where start() is, so an error says which phase failed. */
+  private phase = "init";
   state: SetupStep = { step: "starting" };
 
   onState(fn: (s: SetupStep) => void) {
@@ -61,6 +63,7 @@ export class BrowserWallet implements Wallet {
       });
       if (!gotLock) throw new Error("Quorum is already open in another tab. Close it, then retry here.");
       if (!crossOriginIsolated) throw new Error("page is not cross-origin isolated (COOP/COEP headers missing)");
+      this.phase = "hub info";
       this.hub = await (await fetch("/api/hub")).json();
       const keys = this.keys();
       const { Fiber } = await import("@nervosnetwork/fiber-js");
@@ -69,16 +72,21 @@ export class BrowserWallet implements Wallet {
       const cfg = parseDocument(fiber.getDefaultConfig("testnet", this.hub!.ckbRpc), { schema: "failsafe" });
       cfg.setIn(["fiber", "bootnode_addrs"], [this.hub!.wsAddr]);
       cfg.setIn(["fiber", "announce_listening_addr"], "false"); // failsafe schema: scalars are strings
+      this.phase = "node start";
       await fiber.start(cfg.toString({ lineWidth: 0 }), bytesOf(keys.fiber), bytesOf(keys.ckb), undefined, "info", "/quorum");
       this.fiber = fiber;
       addEventListener("pagehide", () => void fiber.stop().catch(() => {}));
       if (process.env.NODE_ENV !== "production") (globalThis as Record<string, unknown>).__quorum = { fiber, wallet: this };
+      this.phase = "node info";
       this.pubkey = (await fiber.nodeInfo()).pubkey as string;
       this.address = await this.ckbAddress(keys.ckb);
+      this.phase = "connect hub";
       await this.connectHub();
+      this.phase = "channel";
       await this.ensureChannel();
     } catch (e) {
-      this.set({ step: "error", message: (e as Error).message });
+      console.error(`[quorum] wallet failed during ${this.phase}`, e);
+      this.set({ step: "error", message: `${(e as Error).message} (during ${this.phase})` });
     }
   }
 
@@ -104,7 +112,19 @@ export class BrowserWallet implements Wallet {
     return Number(await client.getBalance([script])) / 1e8;
   }
 
+  private async hubConnected(): Promise<boolean> {
+    const { peers } = (await this.fiber!.listPeers()) as { peers: { pubkey: string }[] };
+    return peers.some((p) => p.pubkey === this.hub!.pubkey);
+  }
+
   private async connectHub() {
+    // The hub is our bootnode, so a fresh node dials it by itself on start. Interfering with
+    // that first handshake (dropping the session at the hub and dialling again) panics the
+    // WASM node, so give the node's own dial time to land first.
+    for (let i = 0; i < 8; i++) {
+      if (await this.hubConnected()) return;
+      await sleep(1500);
+    }
     // After a reload the hub can still hold this key's previous session and ignore a new dial,
     // so each attempt first asks the hub to drop any session for us, then dials.
     const deadline = Date.now() + 120_000;
@@ -118,10 +138,7 @@ export class BrowserWallet implements Wallet {
         .catch((e) => console.warn("[quorum] connect_peer", e));
       for (let i = 0; i < 5; i++) {
         await sleep(2000);
-        const { peers } = (await this.fiber!.listPeers()) as { peers: { pubkey: string }[] };
-        if (peers.some((p) => p.pubkey === this.hub!.pubkey)) {
-          return;
-        }
+        if (await this.hubConnected()) return;
       }
     }
     throw new Error("could not connect to the Quorum hub");
