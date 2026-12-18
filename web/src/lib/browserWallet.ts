@@ -4,6 +4,7 @@
 import type { Wallet, WalletInfo } from "./wallet";
 
 type FiberNode = import("@nervosnetwork/fiber-js").Fiber;
+type Signer = import("@ckb-ccc/core").ccc.Signer;
 
 const KEY_STORE = "quorum.testnet.keys.v1";
 const hexOf = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -14,7 +15,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export type SetupStep =
   | { step: "starting" }
-  | { step: "needs_funds"; address: string; balanceCkb: number; needCkb: number }
+  | { step: "needs_funds"; address: string; balanceCkb: number; needCkb: number; error?: string }
   | { step: "funding"; address: string; txHash: string }
   | { step: "opening_channel"; detail: string }
   | { step: "ready" }
@@ -38,6 +39,8 @@ export class BrowserWallet implements Wallet {
   private listeners = new Set<(s: SetupStep) => void>();
   /** Where start() is, so an error says which phase failed. */
   private phase = "init";
+  /** A connected CKB wallet (JoyID, MetaMask, …) the user chose to fund the channel with. */
+  private externalSigner: Signer | null = null;
   state: SetupStep = { step: "starting" };
 
   onState(fn: (s: SetupStep) => void) {
@@ -75,7 +78,7 @@ export class BrowserWallet implements Wallet {
       await fiber.start(cfg.toString({ lineWidth: 0 }), bytesOf(keys.fiber), bytesOf(keys.ckb), undefined, "info", "/quorum");
       this.fiber = fiber;
       addEventListener("pagehide", () => void fiber.stop().catch(() => {}));
-      if (process.env.NODE_ENV !== "production") (globalThis as Record<string, unknown>).__quorum = { fiber, wallet: this };
+      if (process.env.NODE_ENV !== "production") (globalThis as Record<string, unknown>).__quorum = { fiber, wallet: this, ccc: () => import("@ckb-ccc/core") };
       this.phase = "node info";
       this.pubkey = (await fiber.nodeInfo()).pubkey as string;
       this.address = await this.ckbAddress(keys.ckb);
@@ -156,16 +159,31 @@ export class BrowserWallet implements Wallet {
       // Funding: channel capacity plus room for the funding transaction fee.
       const need = this.hub!.channelCkb + 2;
       let bal = await this.l1Balance();
+      let opened = false;
       if (bal < need) {
         this.set({ step: "needs_funds", address: this.address, balanceCkb: bal, needCkb: need });
-        while (bal < need) {
-          await sleep(5000);
+        while (bal < need && !opened) {
+          const signer = this.externalSigner;
+          if (signer) {
+            this.externalSigner = null;
+            try {
+              await this.openFromWallet(signer);
+              opened = true;
+              break;
+            } catch (e) {
+              console.error("[quorum] wallet funding failed", e);
+              this.set({ step: "needs_funds", address: this.address, balanceCkb: bal, needCkb: need, error: (e as Error).message });
+            }
+          }
+          await sleep(2000);
           bal = await this.l1Balance();
           if (this.state.step === "needs_funds") this.set({ ...this.state, balanceCkb: bal });
         }
       }
-      this.set({ step: "opening_channel", detail: "Proposing a channel to the Quorum hub…" });
-      await this.fiber!.openChannel({ pubkey: this.hub!.pubkey, funding_amount: hex(BigInt(this.hub!.channelCkb) * BigInt(100_000_000)), public: false });
+      if (!opened) {
+        this.set({ step: "opening_channel", detail: "Proposing a channel to the Quorum hub…" });
+        await this.fiber!.openChannel({ pubkey: this.hub!.pubkey, funding_amount: hex(BigInt(this.hub!.channelCkb) * BigInt(100_000_000)), public: false });
+      }
     }
     for (;;) {
       chans = await this.hubChannels();
@@ -201,6 +219,53 @@ export class BrowserWallet implements Wallet {
     while (!(await this.routable())) {
       if (Date.now() > deadline) throw new Error("your channel to the hub isn't routable yet; try again shortly");
       await sleep(3000);
+    }
+  }
+
+  /** Fund the channel from a connected CKB wallet instead of this node's own address. */
+  fundWith(signer: Signer) {
+    this.externalSigner = signer;
+  }
+
+  /**
+   * External funding: the node builds the funding transaction from the wallet's cells, the
+   * wallet signs it, and the node broadcasts it. Closing the channel pays back to the wallet.
+   */
+  private async openFromWallet(signer: Signer) {
+    const { ccc } = await import("@ckb-ccc/core");
+    const { cccA } = await import("@ckb-ccc/core/advanced");
+    this.set({ step: "opening_channel", detail: "Reading your wallet…" });
+    const lock = (await signer.getRecommendedAddressObj()).script;
+    // The lock's own cell deps (Omnilock, JoyID, …): let the wallet prepare a throwaway tx.
+    const probe = ccc.Transaction.from({});
+    await probe.completeInputsAtLeastOne(signer);
+    const prepared = await signer.prepareTransaction(probe);
+    const deps = prepared.cellDeps.map((d) => ({
+      dep_type: d.depType === "depGroup" ? "dep_group" : "code",
+      out_point: { tx_hash: d.outPoint.txHash, index: hex(d.outPoint.index) },
+    }));
+    const script = { code_hash: lock.codeHash, hash_type: lock.hashType, args: lock.args };
+    this.set({ step: "opening_channel", detail: "Proposing a channel to the Quorum hub…" });
+    const { channel_id, unsigned_funding_tx } = await this.fiber!.openChannelWithExternalFunding({
+      pubkey: this.hub!.pubkey,
+      funding_amount: hex(BigInt(this.hub!.channelCkb) * BigInt(100_000_000)),
+      public: false,
+      funding_lock_script: script,
+      shutdown_script: script,
+      funding_lock_script_cell_deps: deps,
+      // Non-secp256k1 witnesses (Omnilock, JoyID) are larger than the node's fee estimate assumes.
+      funding_fee_rate: hex(3000),
+    } as never);
+    try {
+      const unsigned = cccA.JsonRpcTransformers.transactionTo(unsigned_funding_tx as never);
+      this.set({ step: "opening_channel", detail: "Approve the funding transaction in your wallet…" });
+      const signed = await signer.signTransaction(unsigned.clone());
+      // The node only accepts the transaction it built; a wallet may only add signatures.
+      if (signed.hash() !== unsigned.hash()) throw new Error("your wallet changed the funding transaction; try another wallet");
+      await this.fiber!.submitSignedFundingTx({ channel_id, signed_funding_tx: cccA.JsonRpcTransformers.transactionFrom(signed) as never });
+    } catch (e) {
+      await this.fiber!.abandonChannel({ channel_id } as never).catch(() => {});
+      throw e;
     }
   }
 

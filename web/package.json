@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@ckb-ccc/connector-react": "^2.3.2",
     "@ckb-ccc/core": "^1.25.0",
     "@nervosnetwork/fiber-js": "^0.10.1",
     "motion": "^12.43.0",

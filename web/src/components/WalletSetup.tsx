@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import type { BrowserWallet, SetupStep } from "@/lib/browserWallet";
 import { ckb } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
+import dynamic from "next/dynamic";
+
+// The connector is web components that need the browser: load it on the client only.
+const ConnectWallet = dynamic(() => import("./ConnectWallet"), { ssr: false, loading: () => <button disabled>Connect wallet</button> });
 
 export function WalletSetup({ wallet }: { wallet: BrowserWallet }) {
   const [s, setS] = useState<SetupStep>(wallet.state);
@@ -38,7 +42,7 @@ export function WalletSetup({ wallet }: { wallet: BrowserWallet }) {
       <ol className="steps">
         <li className={s.step === "starting" ? "now" : "done"}>Start a Fiber node in this browser</li>
         <li className={s.step === "needs_funds" || s.step === "funding" ? "now" : s.step === "opening_channel" ? "done" : ""}>
-          Get testnet CKB
+          Fund your channel
         </li>
         <li className={s.step === "opening_channel" ? "now" : ""}>Open a channel to the Quorum hub</li>
       </ol>
@@ -48,14 +52,24 @@ export function WalletSetup({ wallet }: { wallet: BrowserWallet }) {
       {s.step === "needs_funds" && (
         <>
           <p>
-            A channel locks about 100 CKB as a one-time reserve, so your node needs{" "}
-            <strong>{ckb(s.needCkb)} CKB</strong> on testnet. It has {ckb(s.balanceCkb)}.
+            Your channel to the hub holds <strong>{ckb(s.needCkb - 2)} CKB</strong> (plus a small fee). It is
+            yours: closing the channel pays it back. Fund it from a CKB wallet you already use:
           </p>
-          <button disabled={asking} onClick={sponsor}>{asking ? "Sending…" : "Get testnet CKB from Quorum"}</button>
+          <ConnectWallet wallet={wallet} />
           <p className="muted small">
-            Testnet only. Or send CKB from <a href="https://faucet.nervos.org" target="_blank" rel="noreferrer">the faucet</a> to{" "}
-            <span className="mono">{s.address}</span>
+            MetaMask, UniSat, UTXO Global and other CCC wallets work, on <strong>CKB testnet</strong>.
+            Need testnet CKB? Use <a href="https://faucet.nervos.org" target="_blank" rel="noreferrer">the faucet</a>.
           </p>
+          {s.error && <p className="error">Wallet funding failed: {s.error}</p>}
+          <details className="small">
+            <summary>No wallet? Fund this browser node directly</summary>
+            <p>
+              <button className="secondary small" disabled={asking} onClick={sponsor}>{asking ? "Sending…" : "Get testnet CKB from Quorum"}</button>
+            </p>
+            <p className="muted">
+              Or send {ckb(s.needCkb)} CKB to <span className="mono">{s.address}</span> (it has {ckb(s.balanceCkb)}).
+            </p>
+          </details>
         </>
       )}
 
